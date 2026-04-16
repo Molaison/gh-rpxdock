@@ -494,16 +494,24 @@ class Body:
         xother = other.pos if xother is None else xother
         if xself.shape == xother.shape:
             origshape = xself.shape[:-2]
+            xself_arr = np.ascontiguousarray(xself.reshape(-1, 4, 4), dtype=np.float32)
+            xother_arr = np.ascontiguousarray(xother.reshape(-1, 4, 4), dtype=np.float32)
             isect = rp.bvh.bvh_isect_vec(
                 self.bvh_bb,
                 other.bvh_bb,
-                xself.reshape(-1, 4, 4),
-                xother.reshape(-1, 4, 4),
+                xself_arr,
+                xother_arr,
                 mindis,
             )
             return isect.reshape(origshape)
         else:
-            return rp.bvh.bvh_isect_vec(self.bvh_bb, other.bvh_bb, xself, xother, mindis)
+            return rp.bvh.bvh_isect_vec(
+                self.bvh_bb,
+                other.bvh_bb,
+                np.ascontiguousarray(xself, dtype=np.float32),
+                np.ascontiguousarray(xother, dtype=np.float32),
+                mindis,
+            )
 
     def clash_ok(self, *args, **kw):
         return np.logical_not(self.intersect(*args, **kw))

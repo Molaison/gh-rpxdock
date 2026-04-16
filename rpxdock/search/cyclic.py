@@ -158,15 +158,18 @@ class CyclicEvaluator:
         ok = np.abs((xforms @ body.pcavecs[0])[:, 2]) <= self.kw.max_longaxis_dot_z
 
         # check clash, or get non-clash range
-        if kw.max_trim > 0:
-            trim = body.intersect_range(body, xforms[ok], xsym[ok],
-                                        **kw)  # what residues can you have without clashing
-            trim, trimok = rp.search.trim_ok(trim, body.nres, **kw)
-            ok[ok] &= trimok  # given an array of pos/xforms, filter out pos/xforms that clash
+        if np.any(ok):
+            if kw.max_trim > 0:
+                trim = body.intersect_range(body, xforms[ok], xsym[ok],
+                                            **kw)  # what residues can you have without clashing
+                trim, trimok = rp.search.trim_ok(trim, body.nres, **kw)
+                ok[ok] &= trimok  # given an array of pos/xforms, filter out pos/xforms that clash
+            else:
+                # if no trim, just checks for clashes (intersecting)
+                ok[ok] &= body.clash_ok(body, xforms[ok], xsym[ok], **kw)
+                trim = [0], [body.nres - 1]  # no trimming
         else:
-            # if no trim, just checks for clashes (intersecting)
-            ok[ok] &= body.clash_ok(body, xforms[ok], xsym[ok], **kw)
-            trim = [0], [body.nres - 1]  # no trimming
+            trim = [0], [body.nres - 1]
 
         # score everything that didn't clash
         scores = np.zeros(len(xforms))
@@ -180,7 +183,8 @@ class CyclicEvaluator:
          sampling at highest resl probably 0.6A due to ori + cart
          returns score # for each "dock"
       '''
-        scores[ok] = sfxn(body, body, xforms[ok], xsym[ok], iresl, bounds, **kw)
+        if np.any(ok):
+            scores[ok] = sfxn(body, body, xforms[ok], xsym[ok], iresl, bounds, **kw)
 
         # record ranges used (trim data to return)
         lb = np.zeros(len(scores), dtype="i4")

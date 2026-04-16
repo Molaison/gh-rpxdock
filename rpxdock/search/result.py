@@ -114,6 +114,8 @@ class Result:
         return self.dump_pdbs(best[:nout_top], lbl='top', **kw)
 
     def top_each(self, neach=1):
+        if len(self.scores) == 0 or len(self.ijob) == 0:
+            return {}
         which = dict()
         for ijob, imodel in self.scores.groupby(self.ijob).groups.items():
             imodel = np.array(imodel)
@@ -122,10 +124,10 @@ class Result:
         return which
 
     def dump_pdbs_top_score_each(self, nout_each=1, **kw):
-        if nout_each == 0: return
+        if nout_each == 0: return set()
         which = self.top_each(nout_each)
         if not len(which):
-            raise ValueError("can't dump pdbs, no results available")
+            return set()
         ndigijob = num_digits(len(which) - 1)
         dumped = set()
         ndigmdl = max(np.max(num_digits(v)) for v in which.values())
