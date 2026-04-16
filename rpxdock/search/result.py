@@ -16,6 +16,24 @@ import willutil as wu
 
 log = logging.getLogger(__name__)
 
+def _strip_runtime_only_attrs(data):
+    if isinstance(data, abc.MutableMapping):
+        newdata = copy.copy(data)
+        for key in list(newdata.keys()):
+            if key == 'executor':
+                del newdata[key]
+                continue
+            newdata[key] = _strip_runtime_only_attrs(newdata[key])
+        return newdata
+    if isinstance(data, abc.MutableSequence):
+        newdata = copy.copy(data)
+        for idx, value in enumerate(newdata):
+            newdata[idx] = _strip_runtime_only_attrs(value)
+        return newdata
+    if isinstance(data, tuple):
+        return tuple(_strip_runtime_only_attrs(list(data)))
+    return data
+
 class Result:
     def __init__(
         self,
@@ -37,6 +55,7 @@ class Result:
         else:
             attrs = OrderedDict(kw['attrs']) if 'attrs' in kw else None
             if attrs: del kw['attrs']
+            attrs = _strip_runtime_only_attrs(attrs)
             attrs = sanitize_for_storage(attrs)
             self.data = xr.Dataset(dict(**kw), attrs=attrs)
 

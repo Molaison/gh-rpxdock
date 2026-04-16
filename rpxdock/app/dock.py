@@ -154,31 +154,42 @@ def dock_asym(hscore, **kw):
 def dock_cyclic(hscore, stack=False, **kw):
     kw = Bunch(kw, _strict=False)
 
-    bodies = [
-        rp.Body(inp, allowed_res=ar, required_res_sets=[ar, ara], **kw)
-        for inp, ar, ara in zip(kw.inputs1, kw.allowed_residues1, kw.allowed_residues_also1)
-    ]
+    worker_executor = kw.executor if 'executor' in kw else None
+    created_worker_executor = worker_executor is None and kw.nthread > 1
 
     # exe = concurrent.futures.ProcessPoolExecutor
     exe = rp.util.InProcessExecutor
-    with exe(kw.ncpu) as pool:
-        futures = list()
-        # where the magic happens
-        for ijob, bod in enumerate(bodies):
-            futures.append(
-                pool.submit(
-                    rp.search.make_cyclic_stack if stack else rp.search.make_cyclic,
-                    bod,
-                    kw.architecture.upper().rstrip('STACK'),
-                    hscore,
-                    **kw,
-                ))
-            futures[-1].ijob = ijob
-        result = [None] * len(futures)
-        tqdm = sys.modules['tqdm'].tqdm
-        if kw.quiet: tqdm = lambda x, *a, **k: x
-        for f in tqdm(concurrent.futures.as_completed(futures), total=len(futures)):
-            result[f.ijob] = f.result()
+    try:
+        if created_worker_executor:
+            worker_executor = concurrent.futures.ThreadPoolExecutor(kw.nthread)
+            kw.executor = worker_executor
+
+        bodies = [
+            rp.Body(inp, allowed_res=ar, required_res_sets=[ar, ara], **kw)
+            for inp, ar, ara in zip(kw.inputs1, kw.allowed_residues1, kw.allowed_residues_also1)
+        ]
+
+        with exe(kw.ncpu) as pool:
+            futures = list()
+            # where the magic happens
+            for ijob, bod in enumerate(bodies):
+                futures.append(
+                    pool.submit(
+                        rp.search.make_cyclic_stack if stack else rp.search.make_cyclic,
+                        bod,
+                        kw.architecture.upper().rstrip('STACK'),
+                        hscore,
+                        **kw,
+                    ))
+                futures[-1].ijob = ijob
+            result = [None] * len(futures)
+            tqdm = sys.modules['tqdm'].tqdm
+            if kw.quiet: tqdm = lambda x, *a, **k: x
+            for f in tqdm(concurrent.futures.as_completed(futures), total=len(futures)):
+                result[f.ijob] = f.result()
+    finally:
+        if created_worker_executor and worker_executor is not None:
+            worker_executor.shutdown(wait=False, cancel_futures=True)
     result = rp.concat_results(result)
     print(result)
 
