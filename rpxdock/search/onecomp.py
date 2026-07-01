@@ -121,6 +121,7 @@ class OneCompEvaluator:
       body, sfxn = self.body, self.hscore.scorepos
       X = xforms.reshape(-1, 4, 4)  #@ body.pos
       Xsym = self.spec.to_neighbor_olig @ X
+      kw.mindis = kw.clash_distances[iresl]
 
       # check clash, or get non-clash range
       ok = np.ones(len(xforms), dtype='bool')
