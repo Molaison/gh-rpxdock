@@ -156,6 +156,11 @@ class CyclicEvaluator:
 
         # check for "flatness"
         ok = np.abs((xforms @ body.pcavecs[0])[:, 2]) <= self.kw.max_longaxis_dot_z
+        if not np.any(ok):
+            scores = np.zeros(len(xforms))
+            lb = np.zeros(len(scores), dtype="i4")
+            ub = np.ones(len(scores), dtype="i4") * (body.nres - 1)
+            return scores, wu.Bunch(reslb=lb, resub=ub)
 
         # check clash, or get non-clash range
         if kw.max_trim > 0:
@@ -167,6 +172,11 @@ class CyclicEvaluator:
             # if no trim, just checks for clashes (intersecting)
             ok[ok] &= body.clash_ok(body, xforms[ok], xsym[ok], **kw)
             trim = [0], [body.nres - 1]  # no trimming
+        if not np.any(ok):
+            scores = np.zeros(len(xforms))
+            lb = np.zeros(len(scores), dtype="i4")
+            ub = np.ones(len(scores), dtype="i4") * (body.nres - 1)
+            return scores, wu.Bunch(reslb=lb, resub=ub)
 
         # score everything that didn't clash
         scores = np.zeros(len(xforms))

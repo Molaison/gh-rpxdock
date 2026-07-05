@@ -497,13 +497,19 @@ class Body:
             isect = rp.bvh.bvh_isect_vec(
                 self.bvh_bb,
                 other.bvh_bb,
-                xself.reshape(-1, 4, 4),
-                xother.reshape(-1, 4, 4),
+                np.ascontiguousarray(xself.reshape(-1, 4, 4)),
+                np.ascontiguousarray(xother.reshape(-1, 4, 4)),
                 mindis,
             )
             return isect.reshape(origshape)
         else:
-            return rp.bvh.bvh_isect_vec(self.bvh_bb, other.bvh_bb, xself, xother, mindis)
+            return rp.bvh.bvh_isect_vec(
+                self.bvh_bb,
+                other.bvh_bb,
+                np.ascontiguousarray(xself),
+                np.ascontiguousarray(xother),
+                mindis,
+            )
 
     def clash_ok(self, *args, **kw):
         return np.logical_not(self.intersect(*args, **kw))

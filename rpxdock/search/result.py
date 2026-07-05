@@ -16,6 +16,19 @@ import willutil as wu
 
 log = logging.getLogger(__name__)
 
+def _strip_executor_from_dockinfo(attrs):
+    if not attrs or "dockinfo" not in attrs:
+        return attrs
+    for item in attrs["dockinfo"]:
+        if not isinstance(item, dict):
+            continue
+        arg = item.get("arg")
+        if isinstance(arg, dict) and "executor" in arg:
+            arg = dict(arg)
+            arg.pop("executor", None)
+            item["arg"] = arg
+    return attrs
+
 class Result:
     def __init__(
         self,
@@ -38,6 +51,7 @@ class Result:
             attrs = OrderedDict(kw['attrs']) if 'attrs' in kw else None
             if attrs: del kw['attrs']
             attrs = sanitize_for_storage(attrs)
+            attrs = _strip_executor_from_dockinfo(attrs)
             self.data = xr.Dataset(dict(**kw), attrs=attrs)
 
         self.bodies, self.labels = process_body_labels(bodies, labels, self.data)
@@ -114,6 +128,8 @@ class Result:
         return self.dump_pdbs(best[:nout_top], lbl='top', **kw)
 
     def top_each(self, neach=1):
+        if len(self.scores) == 0:
+            return {}
         which = dict()
         for ijob, imodel in self.scores.groupby(self.ijob).groups.items():
             imodel = np.array(imodel)
@@ -125,7 +141,7 @@ class Result:
         if nout_each == 0: return
         which = self.top_each(nout_each)
         if not len(which):
-            raise ValueError("can't dump pdbs, no results available")
+            return set()
         ndigijob = num_digits(len(which) - 1)
         dumped = set()
         ndigmdl = max(np.max(num_digits(v)) for v in which.values())
